@@ -327,12 +327,16 @@ function display(frame){
   path(green,2,33,105,36,108,39,105,36,111,33,105);
   for(let i=0;i<2;i++){let x=32+i*7;let d=frame?2:-2;path(mid,1,x,92,x,89,x+d,86,x+d,83,x,80)}
 
-  const sleepy=mood==='sleep', startled=mood==='tail', happy=['purr','shy','flag'].includes(mood);
+  const sleepy=mood==='sleep', bashful=mood==='tail', happy=['purr','shy','flag'].includes(mood);
   const pink='#ff90b8';
-  if(startled){
-    path(green,7,174,107,193,99,189,89,196,80,191,72);
-    path(ink,5,175,108,194,100,190,90,197,81,192,73);
-    for(let i=0;i<3;i++)line(193+i,98-9*i,200+i,95-9*i,light,2);
+  if(bashful){
+    // Curl the tip back towards the body.
+    const tip=frame%2;
+    const curl=[174,109,189,109,193,107,196,103,196,96,193,93,188,93,186,95,186,98+tip,188,100+tip];
+    path(light,6,...curl);
+    path(ink,4,...curl.map(n=>n+1));
+    box(188,100+tip,5,5,green);
+    box(189,101+tip,3,2,ice);
   }else{
     path(light,6,173,109,187,109,194,103,195,95,191,90,187,91);
     path(ink,4,174,110,187,110,195,103,196,95,192,91,188,92);
@@ -360,28 +364,45 @@ function display(frame){
       box(x+1,y+1,1,1,'#ffe1ee');
     }
   }
-  if(startled){
-    box(181,45,3,9,ice);box(181,56,3,3,green);
-    path(green,2,174,66,180,64,178,69,182,71,177,74);
-  }
   ctx.save();
   const curious=mood==='curious';
   if(sleepy)ctx.translate(-4,27);
   else if(curious)ctx.translate(0,-3);
   else if(happy)ctx.translate(0,2);
-  // Ears and face
-  for(let i=0;i<17;i++){
-    box(137,51+i,i+2,1,green);box(174-i,51+i,i+2,1,light);
-    if(i>2){box(138,51+i,i-1,1,black);box(176-i,51+i,i-1,1,black)}
-    if(i>7){box(141,51+i,i-7,1,mid);box(178-i,51+i,i-7,1,dark)}
+  // Lower the ears and tuck the chin when the tail is touched.
+  if(bashful){
+    ctx.translate(0,2);
+    for(const right of [false,true]){
+      ctx.save();
+      if(right){ctx.translate(312,0);ctx.scale(-1,1)}
+      path(green,1,150,63,145,60,132,60,132,64,135,70,139,72);
+      for(let i=0;i<9;i++)box(133+Math.floor(i/2),61+i,12-Math.floor(i/2),1,black);
+      path(mid,2,136,63,141,63,138,66);
+      ctx.restore();
+    }
+    rect(135,63,42,26,7,light,black);
+    box(143,62,26,1,green);
+    box(136,70,1,9,green);
+  }else{
+    for(let i=0;i<17;i++){
+      box(137,51+i,i+2,1,green);box(174-i,51+i,i+2,1,light);
+      if(i>2){box(138,51+i,i-1,1,black);box(176-i,51+i,i-1,1,black)}
+      if(i>7){box(141,51+i,i-7,1,mid);box(178-i,51+i,i-7,1,dark)}
+    }
+    rect(135,63,43,26,7,light,black);box(138,63,11,4,black);box(164,63,11,4,black);
+    box(147,62,19,1,green);box(138,68,1,9,mid);box(136,69,1,9,green);
   }
-  rect(135,63,43,26,7,light,black);box(138,63,11,4,black);box(164,63,11,4,black);
-  box(147,62,19,1,green);box(138,68,1,9,mid);box(136,69,1,9,green);
   for(const x of [144,161]){
     if(sleepy)path(light,1,x,74,x+2,76,x+5,76,x+7,74);
     else if(happy)path(ice,2,x-1,75,x+2,72,x+3,72,x+6,75);
-    else if(startled){
-      rect(x-1,69,9,9,2,green,ice);box(x+2,70,2,7,black);
+    else if(bashful){
+      // Big dark eyes, mint rims and two catchlights.
+      rect(x-1,70,8,9,2,green,ink);
+      box(x,71,3,3,ice);box(x+4,75,1,1,ice);
+      box(x+1,77,4,1,light);
+      const brow=x<155?1:-1;
+      line(x,67+brow,x+5,67-brow,light);
+      box(x,80,5,1,pink);
     }else if(frame===2&&!curious)box(x,75,6,1,ice);
     else {const y=curious?69:71;box(x,y,6,7,green);box(x+2,y,2,5,black);box(x,y,2,2,ice)}
   }
@@ -390,7 +411,7 @@ function display(frame){
     path(green,1,ear,54,ear,48,ear+(ear===137?6:-6),54);
   }
   box(154,78,3,1,green);box(155,79,1,2,light);
-  if(startled)rect(153,81,5,5,1,ice,ink);
+  if(bashful)path(ice,1,152,83,154,81,156,81,158,83);
   else path(light,1,152,81,153,82,155,81,157,82,158,81);
   for(const y of [79,82]){line(130,y-1,141,y,mid);line(170,y,181,y-1,mid)}
   if(mood==='shy'||mood==='flag'){
@@ -482,7 +503,7 @@ head.onclick=()=>{
 tail.onclick=()=>{
   activity();
   streak=0;
-  say('tail','尾巴不许碰！');
+  say('tail','尾巴怕痒，摸摸头嘛～');
 };
 for(const event of ['pointerdown','pointermove','keydown','scroll']){
   window.addEventListener(event,activity,{passive:true});
