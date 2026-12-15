@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN" style="background:#080b0a;color-scheme:dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#080b0a">
+<title>{{ page.title | escape }} · {{ site.title | escape }}</title>
+{% assign summary = page.description | default: page.excerpt | strip_html | strip_newlines | truncate: 130 | escape %}
+<meta name="description" content="{{ summary }}">
+<meta property="og:title" content="{{ page.title | escape }}">
+<meta property="og:description" content="{{ summary }}">
+<meta property="og:type" content="article">
+<meta property="og:url" content="{{ page.url | absolute_url }}">
+<link rel="canonical" href="{{ page.url | absolute_url }}">
+<link rel="alternate" type="application/atom+xml" title="{{ site.title | escape }}" href="{{ '/feed.xml' | relative_url }}">
+<style>
+:root{--green:#55ff90;--muted:#a0afa7;--line:#24302a;--mono:Consolas,"Courier New",monospace}
+*{box-sizing:border-box}
+body{background:#080b0a;margin:0;color:#eef5f0;font:16px/1.7 "Segoe UI","Microsoft YaHei",sans-serif}
+html{scroll-behavior:smooth;scroll-padding-top:28px}
+a{color:inherit;text-decoration:none}
+a:hover,summary:hover{color:var(--green)}
+:focus-visible{outline:2px solid var(--green);outline-offset:4px}
+#progress{position:fixed;top:0;left:0;width:100%;height:3px;background:var(--green);transform-origin:left;transform:scaleX(0);z-index:2}
+.wrap{width:min(1080px,88%);margin:auto}
+.top{border-bottom:1px solid #1c2420}
+nav,.brand,.links,.meta,footer,.title-row,.end{display:flex;align-items:center}
+nav,footer,.title-row,.end{justify-content:space-between}
+nav{height:78px}
+.brand{font:bold 21px var(--mono);letter-spacing:-.6px;color:#f2f8f4}
+.brand svg{height:31px;width:31px;background:var(--green);color:#061009;border-radius:7px;padding:4px;margin-right:11px}
+.brand span,.current,.crumb span,.cursor,.topic{color:var(--green)}
+.links{gap:34px;font-size:14px;color:#bac4be}
+.current{position:relative}
+.current:after{content:"";position:absolute;bottom:-11px;height:2px;left:25%;right:25%;background:var(--green)}
+.github{border-left:1px solid var(--line);padding-left:28px;font:15px var(--mono)}
+main{padding-top:40px}
+.back{font:14px var(--mono);color:var(--muted)}
+.title-row{padding:30px 0 32px;border-bottom:1px solid var(--line);gap:20px}
+.info{min-width:0;overflow-wrap:anywhere}
+.crumb{font:14px var(--mono);color:#adbbb3}
+h1{font-size:clamp(34px,4vw,52px);line-height:1.25;letter-spacing:-.035em;margin:14px 0 12px}
+.cursor{display:inline-block;background:currentColor;margin-left:.16em;height:.8em;width:.28em;vertical-align:-.025em}
+.subtitle{font-size:17px;color:#a9b9af;margin:0 0 18px}
+.meta{color:#a5b5ab;gap:12px;font:14px/1.6 var(--mono);flex-wrap:wrap}
+.topic{background:#102419;border:1px solid #245039;border-radius:5px;padding:1px 8px;font-size:13px}
+.cat{width:154px;flex:none;margin-right:35px;background:radial-gradient(ellipse,#0e2b1d,transparent 70%)}
+.reader{padding-top:36px}
+.reader.with-index{display:grid;grid-template-columns:minmax(0,1fr) 216px;gap:62px}
+article{width:100%;max-width:802px;min-width:0;font-size:17px;line-height:1.95;color:#dbe5df;overflow-wrap:anywhere}
+article>:first-child{margin-top:0}
+article p{margin:0 0 1.12em}
+article :is(h1,h2,h3,h4){color:#f1f8f3;line-height:1.48;margin:1.6em 0 .65em}
+article h1{font-size:32px}
+article h2{font-size:27px;letter-spacing:-.02em}
+article h2:before{content:"# ";font-family:var(--mono);color:var(--green)}
+article h3{font-size:21px}
+article h4{font-size:18px}
+article :is(ol,ul){padding-left:1.6em}
+article li::marker{color:var(--green)}
+article a{color:#79e8a1;text-decoration:underline;text-underline-offset:4px}
+article img{display:block;max-width:100%;height:auto;margin:1.2em 0;border-radius:6px;outline:1px solid #ffffff18}
+article img+br,article img+br+br{display:none}
+article code{color:#a1f5be;background:#182820;font:.92em/1.6 var(--mono);padding:2px 5px;border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+article pre{color:#dcf3e4;background:#101713;border:1px solid #28372e;font:15px/1.7 var(--mono);overflow:auto;padding:18px 20px;border-radius:9px}
+article pre code{font:inherit;color:inherit;background:none;padding:0}
+article blockquote{border-left:3px solid var(--green);color:var(--muted);padding-left:20px;margin:24px 0}
+article hr{border:0;border-top:1px solid var(--line);margin:32px 0}
+article table{display:block;overflow:auto;border-collapse:collapse}
+article th,article td{border:1px solid #304037;padding:6px 12px}
+article th{background:#14251a}
+.highlight .c,.highlight .c1,.highlight .cm{color:#92a69b}
+.highlight .s,.highlight .s1,.highlight .s2{color:#89f5ad}
+.highlight .k,.highlight .kd,.highlight .o{color:#c3abff}
+.highlight .nf,.highlight .mi{color:#95d4ff}
+aside{grid-area:1/2;position:sticky;top:36px;align-self:start;max-height:calc(100vh - 72px);overflow:auto}
+summary{cursor:pointer;font-weight:600;font-size:15px;letter-spacing:.03em;margin-bottom:12px}
+summary::marker{color:var(--green)}
+#outline a{font-size:14px;display:block;color:#a2b0a9;line-height:1.5;padding:6px 0 6px 15px;border-left:1px solid #2d3932;overflow-wrap:anywhere}
+#outline a.sub{padding-left:30px;font-size:13px}
+#outline a:hover,#outline a[aria-current]{color:var(--green);border-color:var(--green)}
+.end{margin-top:48px;border-top:1px solid var(--line);padding:22px 0;font-size:14px;color:#c6d6cc}
+footer{font:13px var(--mono);padding:28px 0;color:#8c9d93}
+@media(max-width:900px){
+.reader.with-index{display:block}
+aside{position:static;max-height:none;margin-bottom:24px;border-bottom:1px solid var(--line);padding-bottom:6px}
+#outline{margin-bottom:16px}.cat{margin-right:4px;width:126px}
+}
+@media(max-width:620px){
+.wrap{width:89%}main{padding-top:28px}nav{height:64px}.brand{font-size:18px}.brand svg{width:26px;height:26px;margin-right:8px}
+.links{gap:17px}.github{padding-left:0;border:none;font-size:14px}.cat{display:none}
+.title-row{padding:24px 0}.reader{padding-top:24px}article{font-size:16px}article h2{font-size:23px}article h3{font-size:19px}
+.subtitle{font-size:16px}.meta{font-size:13px;gap:8px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body id="top">
+<div id="progress" aria-hidden="true"></div>
+<div class="top"><nav class="wrap" aria-label="主导航">
+<a class="brand" href="{{ '/' | relative_url }}" aria-label="Olivia 的妙妙屋首页"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l7 7-7 7m9 0h7"/></svg>olivia<span>.sh</span></a>
+<div class="links"><a href="{{ '/' | relative_url }}">首页</a><a href="{{ '/' | relative_url }}#posts" class="current">文章</a><a class="github" href="https://github.com/0l1v3rrrr">GitHub ↗</a></div>
+</nav></div>
+{% assign name = page.title | downcase %}
+{% capture topic %}{% if page.tags.size > 0 %}{{ page.tags.first | escape }}{% elsif name contains 'web' %}Web{% elsif name contains 'ctf' %}CTF{% else %}Blog{% endif %}{% endcapture %}
+<main class="wrap">
+<a class="back" href="{{ '/' | relative_url }}#posts">← 返回文章</a>
+<header class="title-row">
+<div class="info">
+<div class="crumb"><span>~/</span> 文章 / {{ topic | upcase }}</div>
+<h1>{{ page.title | escape }}<span class="cursor" aria-hidden="true"></span></h1>
+{% if page.description %}<p class="subtitle">{{ page.description | escape }}</p>{% elsif page.subtitle %}<p class="subtitle">{{ page.subtitle | escape }}</p>{% endif %}
+<div class="meta"><time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: '%Y年%-m月%-d日' }}</time> · <span class="topic">{{ topic }}</span>{% if topic != 'Blog' %}<span>/ Blog</span>{% endif %}</div>
+</div>
+<svg class="cat" viewBox="0 0 100 76" shape-rendering="crispEdges" aria-hidden="true">
+<path fill="#55ff90" d="M17 15h2v3h3v2h-3v3h-2v-3h-3v-2h3zm63 9h2v2h-2zm-10-13h2v2h-2zM8 41h2v2H8zm51-29h2v2h-2z"/>
+<path fill="#0b1510" stroke="#5cf996" stroke-width="1.5" d="M31 51V23h3v3h4v3h3v2h15v-2h3v-3h4v-3h3v11h2v17h-3v5H34v-5Z"/>
+<path fill="#208e52" d="M34 30h2v2h2v2h-4zm29 0h-2v2h-2v2h4z"/>
+<path fill="#6fff9f" d="M38 38h5v6h-5zm16 0h5v6h-5zm-7 6h3v2h-3z"/>
+<path fill="#0b1510" d="M40 38h1v4h-1zm16 0h1v4h-1z"/>
+<path stroke="#40c678" stroke-width="1" d="M27 45h8m-8 4 8-1m27-3h10m-10 3 10 1M45 47v1h3v-1h1v1h3v-1M15 56h68m-58 4h51m-15 4h6"/>
+<path fill="#0d2016" stroke="#52f790" d="M35 55v-2h2v-1h5v1h2v5h-9zm18 0v-2h2v-1h5v1h2v5h-9z"/>
+</svg></header>
+<div class="reader">
+<aside hidden><details><summary>文章目录</summary><div id="outline"></div></details></aside>
+<article>{{ content }}</article>
+</div>
+<div class="end"><a href="{{ '/' | relative_url }}#posts">← 全部文章</a><a href="#top">回到顶部 ↑</a></div>
+</main>
+<footer class="wrap"><span>© {{ site.time | date: '%Y' }} Olivia</span><a href="{{ '/feed.xml' | relative_url }}">RSS ↗</a></footer>
+<script>
+const $=s=>document.querySelector(s);
+const lead=$('article > h2:first-child > em:only-child');
+if(lead && !$('.subtitle') && lead.parentElement.textContent.trim()===lead.textContent.trim()){
+  const sub=document.createElement('p');
+  sub.className='subtitle';
+  sub.textContent=lead.textContent;
+  sub.id=lead.parentElement.id;
+  $('.meta').before(sub);
+  lead.parentElement.remove();
+}
+const headings=Array.from(document.querySelectorAll('article h2,article h3'));
+const links=[];
+if(headings.length>=2){
+  $('.reader').classList.add('with-index');
+  $('aside').hidden=false;
+  const collapse=matchMedia('(max-width:900px)');
+  const adapt=()=>{$('details').open=!collapse.matches};
+  adapt();
+  collapse.addEventListener('change',adapt);
+  headings.forEach((h,i)=>{
+    if(!h.id)h.id='section-'+i;
+    const a=document.createElement('a');
+    a.href='#'+encodeURIComponent(h.id);
+    a.textContent=h.textContent;
+    if(h.tagName==='H3')a.className='sub';
+    $('#outline').append(a);
+    links.push(a);
+  });
+}
+let active=-1;
+function update(){
+  const distance=document.documentElement.scrollHeight-innerHeight;
+  const ratio=distance>0?Math.min(1,Math.max(0,scrollY/distance)):0;
+  $('#progress').style.transform='scaleX('+ratio+')';
+  if(links.length){
+    let index=0;
+    for(let j=1;j<headings.length;j++)if(headings[j].getBoundingClientRect().top<=100)index=j;
+    if(ratio>=.999)index=links.length-1;
+    if(index!==active){
+      if(active>=0)links[active].removeAttribute('aria-current');
+      links[index].setAttribute('aria-current','location');
+      active=index;
+    }
+  }
+}
+addEventListener('scroll',update,{passive:true});
+addEventListener('resize',update);
+addEventListener('load',update);
+update();
+</script>
+</body>
+</html>
