@@ -64,6 +64,7 @@ class ApiTests(unittest.TestCase):
         health = json.loads(body)
         self.assertTrue(health["sqlmap_available"])
         self.assertEqual(health["allowed_hosts"], [])
+        self.assertFalse(health["allow_public_targets"])
         self.assertIn("content-security-policy", headers)
 
         status, headers, body = self.request("GET", "/")

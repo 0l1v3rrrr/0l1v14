@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from config import load_local_config
+
 APP_NAME = "sqlmap-ctf-runner"
 VERSION = "0.1.0"
 
@@ -67,8 +69,8 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _env_bool(name: str, default: bool) -> bool:
-    value = os.environ.get(name)
+def _env_bool(name: str, default: bool, config: dict[str, str]) -> bool:
+    value = config.get(name)
     if value is None:
         return default
     return value.strip().lower() not in {"0", "false", "no", "off", ""}
@@ -103,6 +105,7 @@ class Settings:
     ui_allowed_hosts: tuple[str, ...] = ()
     allow_private_networks: bool = True
     allow_loopback: bool = True
+    allow_public_targets: bool = False
     max_log_lines: int = 6000
     detect_timeout_seconds: int = 300
     dump_timeout_seconds: int = 900
@@ -116,21 +119,24 @@ def load_settings(
     sqlmap_path: str | None = None,
     runs_dir: str | None = None,
 ) -> Settings:
-    env_sqlmap = os.environ.get("SQLMAP_PATH")
+    config = load_local_config()
+    env_sqlmap = config.get("SQLMAP_PATH")
     path = Path(sqlmap_path or env_sqlmap) if (sqlmap_path or env_sqlmap) else _default_sqlmap_path()
-    env_runs = os.environ.get("RUNS_DIR")
+    env_runs = config.get("RUNS_DIR")
     runs = Path(runs_dir or env_runs) if (runs_dir or env_runs) else Path(__file__).resolve().parent / "runs"
     return Settings(
-        host=host or os.environ.get("HOST", "127.0.0.1"),
-        port=port if port is not None else int(os.environ.get("PORT", "8787")),
+        host=host or config.get("HOST", "127.0.0.1"),
+        port=port if port is not None else int(config.get("PORT", "8787")),
         sqlmap_path=path.expanduser(),
         runs_dir=runs.expanduser(),
-        allowed_hosts=_parse_allowed_hosts(os.environ.get("ALLOWED_HOSTS")),
-        ui_allowed_hosts=_parse_allowed_hosts(os.environ.get("UI_ALLOWED_HOSTS")),
-        allow_private_networks=_env_bool("ALLOW_PRIVATE_NETWORKS", True),
-        allow_loopback=_env_bool("ALLOW_LOOPBACK", True),
-        detect_timeout_seconds=int(os.environ.get("DETECT_TIMEOUT", "300")),
-        dump_timeout_seconds=int(os.environ.get("DUMP_TIMEOUT", "900")),
+        allowed_hosts=_parse_allowed_hosts(config.get("ALLOWED_HOSTS")),
+        ui_allowed_hosts=_parse_allowed_hosts(config.get("UI_ALLOWED_HOSTS")),
+        allow_private_networks=_env_bool("ALLOW_PRIVATE_NETWORKS", True, config),
+        allow_loopback=_env_bool("ALLOW_LOOPBACK", True, config),
+        allow_public_targets=config.get("ALLOW_PUBLIC_TARGETS", "").strip().lower()
+        in {"1", "true", "yes", "on"},
+        detect_timeout_seconds=int(config.get("DETECT_TIMEOUT", "300")),
+        dump_timeout_seconds=int(config.get("DUMP_TIMEOUT", "900")),
     )
 
 
@@ -213,9 +219,10 @@ def validate_target_url(url: str, settings: Settings) -> str:
     if allowlisted:
         return url
 
-    if any(kind == "public" for kind in classes):
+    if any(kind == "public" for kind in classes) and not settings.allow_public_targets:
         raise ScopeError(
-            f"目标 {host} 解析到公网地址；请把它加入 ALLOWED_HOSTS 白名单后再测试"
+            f"目标 {host} 解析到公网地址；请把它加入 ALLOWED_HOSTS 白名单，"
+            "或在 local.env 中设置 ALLOW_PUBLIC_TARGETS=1 后重启"
         )
     if any(kind == "loopback" for kind in classes) and not settings.allow_loopback:
         raise ScopeError("当前配置禁止访问本机回环地址")

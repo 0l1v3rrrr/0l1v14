@@ -20,7 +20,9 @@ Use **GitHub Security Advisories** on this repository to report it privately. In
 This project is designed as a local or controlled-network tool:
 
 - It binds to `127.0.0.1` by default.
-- Public target hosts need an explicit `ALLOWED_HOSTS` entry.
+- Public target hosts need an explicit `ALLOWED_HOSTS` entry by default. An operator can opt into public targets beyond that list using `ALLOW_PUBLIC_TARGETS=1` in `local.env` or the process environment. This setting is off by default and does not grant authorization to test a website.
+- Enabling public targets preserves blocked-address checks, private/loopback policies, interface Host validation, and same-origin checks. It does not expose the interface publicly. sqlmap can still follow redirects or re-resolve DNS, so use network isolation for untrusted targets.
+- The repository ships `local.env.example` only. Actual `local.env` files are ignored by Git and should stay private. Configuration is parsed as data and is never executed as shell code.
 - Interface access is restricted by a Host allowlist by default.
 - Only a fixed subset of sqlmap options is exposed.
 - sqlmap is invoked through an argument list, not through a shell.

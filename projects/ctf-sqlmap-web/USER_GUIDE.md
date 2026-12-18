@@ -139,6 +139,7 @@ back-end DBMS: SQLite
 - **SQLMap 未找到**：需要配置 `SQLMAP_PATH`；
 - **仅本机 / 内网**：当前允许访问的目标范围；
 - 配置了公网白名单时，会显示“白名单 N 个主机”。
+- 启用了 `ALLOW_PUBLIC_TARGETS=1` 时，会显示“公网目标已启用”。
 
 ## 5. 表单逐项说明
 
@@ -370,13 +371,24 @@ http://instance.ctf.example.com/?id=1
 
 ### 6.5 公网题目实例
 
-默认只允许本机和私有网络，所以直接粘贴公网域名会提示：
+默认只允许本机和私有网络。**采用配置文件方式时，需要先添加 `local.env` 并设置 `ALLOW_PUBLIC_TARGETS=1`，重启服务后才能访问公网网站。仅用于获授权的 CTF 或靶场。**
 
-```text
-目标 xxx 解析到公网地址；请把它加入 ALLOWED_HOSTS 白名单后再测试
+1. 在项目目录找到 `local.env.example`。
+2. 将它复制为 `%LOCALAPPDATA%\SQLMapCTFRunner\local.env`。如目录不存在，先新建目录。也可以复制为项目根目录的 `local.env`，其他系统使用这个位置。
+3. 确认内容包含下面这一行，注意文件名是 `local.env`，避免保存成 `local.env.txt`。
+
+```dotenv
+ALLOW_PUBLIC_TARGETS=1
 ```
 
-配置示例：
+4. 停止旧的工作台服务，再重新启动。只刷新网页或双击快捷方式可能继续使用旧进程，无法加载新配置。
+5. 页面显示“公网目标已启用”后，再输入获授权的题目地址。
+
+不要直接提交自己的 `local.env`。仓库只发布模板，实际配置已在 `.gitignore` 中忽略。模板本身不会自动生效。配置读取顺序和复制命令见 [README 配置说明](README.md#配置)。
+
+开启该选项后，公网目标不再要求逐一加入白名单。它不会把工作台开放到公网，也不提供代理或解决网络连接问题，特殊地址仍被拦截。需要关闭时将值改为 `0` 并重启。
+
+如果只想允许少量指定域名，可以关闭公网开关，单独使用白名单。
 
 ```powershell
 $env:ALLOWED_HOSTS = "instance.ctf.example.com,*.lab.example.com"
@@ -446,7 +458,7 @@ python app.py
 | 页面打不开 | 服务没启动，或端口不是 8787；重新执行 `python app.py` |
 | 双击桌面快捷方式没反应 | 确认已运行 `windows\install.ps1`；查看 `%LOCALAPPDATA%\SQLMapCTFRunner\launcher.log` 和 `server.err.log` |
 | 右上角显示“SQLMap 未找到” | 设置 `SQLMAP_PATH` 指向真实的 `sqlmap.py` 后重启 |
-| “目标解析到公网地址” | 把该题目域名加入 `ALLOWED_HOSTS` 后重启 |
+| “目标解析到公网地址” | 在 `local.env` 设置 `ALLOW_PUBLIC_TARGETS=1`，或把该题目域名加入 `ALLOWED_HOSTS`，停止旧服务并重启 |
 | “Host 不在允许的界面访问范围内” | 用 `127.0.0.1`/`localhost` 访问，或把自定义域名/局域网 IP 加入 `UI_ALLOWED_HOSTS` |
 | 目标返回 401/403 | 缺少登录态或权限；补充 Cookie/请求头，确认实例还在有效期内 |
 | 目标返回 429/503 | 降低线程数、关闭随机 UA、降低 Level/Risk，稍后重试 |

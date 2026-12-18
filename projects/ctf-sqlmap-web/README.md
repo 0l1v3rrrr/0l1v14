@@ -4,7 +4,7 @@
 
 > A local, browser-based workbench for authorized CTF SQL injection challenges. It drives the installed `sqlmap`, streams logs, and extracts flag candidates. The UI and documentation are currently in Chinese.
 
-> **仅用于 CTF、靶场或你已经明确获得授权的测试目标。** 默认只监听 `127.0.0.1`，默认只允许本机与私有网络；公网题目实例需要显式加入 `ALLOWED_HOSTS`。不要把本服务直接暴露到公网。
+> **仅用于 CTF、靶场或你已经明确获得授权的测试目标。** 默认只监听 `127.0.0.1`，默认只允许本机与私有网络。要访问公网 CTF 目标，请按下文添加 `local.env` 并启用 `ALLOW_PUBLIC_TARGETS=1`，或单独配置 `ALLOWED_HOSTS` 白名单。不要把本服务直接暴露到公网。
 
 第一次使用请先看图文步骤更细的 [USER_GUIDE.md](USER_GUIDE.md)。
 
@@ -105,7 +105,47 @@ powershell -ExecutionPolicy Bypass -File .\windows\install.ps1 -Remove
 
 ## 配置
 
-通过环境变量配置：
+### 启用公网目标访问
+
+**按配置文件方式使用时，添加 `local.env`、设置 `ALLOW_PUBLIC_TARGETS=1` 并重启服务后，才能访问公网网站。仅用于明确获得授权的 CTF 或靶场。**
+
+仓库提供 [local.env.example](local.env.example)。模板不会自动加载，需要复制后使用。在项目目录打开 PowerShell，运行以下命令。
+
+```powershell
+$configDir = Join-Path $env:LOCALAPPDATA 'SQLMapCTFRunner'
+New-Item -ItemType Directory -Force -Path $configDir | Out-Null
+$configFile = Join-Path $configDir 'local.env'
+if (-not (Test-Path -LiteralPath $configFile)) {
+    Copy-Item -LiteralPath .\local.env.example -Destination $configFile
+}
+notepad $configFile
+```
+
+确认文件里有下面这一行。
+
+```dotenv
+ALLOW_PUBLIC_TARGETS=1
+```
+
+Windows 配置位置为 `%LOCALAPPDATA%\SQLMapCTFRunner\local.env`。各用户的目录不同，无需使用作者的 Windows 用户名。
+
+也可以把模板复制为项目根目录的 `local.env`，适用于 Windows、Linux 和 macOS。
+
+```bash
+# 仅在还没有 local.env 时执行，避免覆盖已有配置
+cp local.env.example local.env
+python app.py
+```
+
+添加或修改后，先停止原来的服务，再重新启动。桌面快捷方式打开后若服务已经运行，会复用旧进程，所以只刷新网页或再次双击快捷方式不会加载新配置。启动后页面应显示“公网目标已启用”。
+
+`ALLOW_PUBLIC_TARGETS=1` 允许访问白名单之外的公网目标，仍然拦截链路本地、组播和保留地址，也不改变本机/内网策略及网页监听地址。它不能解决 DNS、代理或防火墙造成的网络问题。设为 `0` 并重启可关闭该开关，单独配置的 `ALLOWED_HOSTS` 仍然有效。
+
+实际 `local.env` 已被 Git 忽略，不要提交你的私有路径、目标、Cookie 或密钥。开源仓库只提供配置模板。
+
+### 配置项与优先级
+
+支持 `KEY=VALUE` 格式、空行、整行 `#` 注释和成对的单/双引号，不执行命令，不展开变量，也不支持行尾注释。配置优先级由高到低为命令行参数、进程环境变量、Windows 用户目录的 `local.env`、项目目录的 `local.env`、默认值。环境变量的空值也会覆盖文件值。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -114,6 +154,7 @@ powershell -ExecutionPolicy Bypass -File .\windows\install.ps1 -Remove
 | `SQLMAP_PATH` | 自动查找 | `sqlmap.py` 的绝对路径。 |
 | `RUNS_DIR` | `./runs` | 任务日志、sqlmap 输出目录。 |
 | `ALLOWED_HOSTS` | 空 | 公网主机白名单，逗号分隔。支持 `ctf.example.com`、`.example.com`、`*.example.com`。 |
+| `ALLOW_PUBLIC_TARGETS` | `false` | 显式启用白名单之外的公网目标。`1` / `true` / `yes` / `on` 表示开启，其他值表示关闭。仅用于获授权目标。 |
 | `UI_ALLOWED_HOSTS` | 空 | 允许访问网页界面的额外 `Host`，逗号分隔。只在通过自定义域名或局域网 IP 访问时设置。 |
 | `ALLOW_PRIVATE_NETWORKS` | `true` | 是否允许 RFC1918 / IPv6 ULA 私有网络目标。 |
 | `ALLOW_LOOPBACK` | `true` | 是否允许 `127.0.0.1` / `::1` 目标。 |
@@ -127,13 +168,13 @@ $env:ALLOWED_HOSTS = "abc.ctf.example.com,*.lab.example.com"
 python app.py
 ```
 
-**白名单是明确的授权边界。** 只添加你有权限测试的题目实例域名。
+只配置少量固定题目时，可以保持 `ALLOW_PUBLIC_TARGETS=0` 并使用上述白名单。启用公网开关后，白名单不再限制公网主机。只测试你有权限测试的题目实例。
 
 ## 安全设计
 
 - 默认只绑定 `127.0.0.1`，不对外网开放。
 - 校验网页请求的 `Host`，默认只接受 `127.0.0.1`、`localhost`、`::1` 和绑定地址，降低 DNS rebinding 风险；通过自定义域名访问时需要配置 `UI_ALLOWED_HOSTS`。
-- 默认目标范围只有本机回环和私有网络；公网目标必须加入 `ALLOWED_HOSTS`。
+- 默认目标范围只有本机回环和私有网络。公网目标需加入 `ALLOWED_HOSTS`，或由使用者显式启用 `ALLOW_PUBLIC_TARGETS`。
 - 明确屏蔽链路本地、组播、保留地址和云元数据常见的 `169.254.169.254`。
 - 每个 POST 请求校验同源 `Origin`，只接受 `application/json`，并限制请求体大小。
 - 命令使用参数数组传给 `subprocess.Popen`，不经过 shell。
@@ -175,6 +216,8 @@ node tests/ui_smoke_test.js ui-live.png
 ctf-sqlmap-web/
   app.py               # HTTP 服务、API、静态文件路由、同源校验
   runner.py            # 范围校验、参数校验、sqlmap 任务队列、日志与持久化
+  config.py            # 本地配置文件读取与环境变量合并
+  local.env.example    # 公网目标访问的可选配置模板
   demo_target.py       # 仅回环的故意脆弱 SQLite 靶场
   README.md
   USER_GUIDE.md        # 面向使用者的详细操作手册

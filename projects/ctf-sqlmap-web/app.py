@@ -116,6 +116,7 @@ def make_handler(manager: JobManager, settings: Settings):
                     "allowed_hosts": list(settings.allowed_hosts),
                     "allow_private_networks": settings.allow_private_networks,
                     "allow_loopback": settings.allow_loopback,
+                    "allow_public_targets": settings.allow_public_targets,
                     "detect_timeout_seconds": settings.detect_timeout_seconds,
                     "dump_timeout_seconds": settings.dump_timeout_seconds,
                     "max_workers": settings.max_workers,
@@ -290,6 +291,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  Local URL : http://{settings.host}:{settings.port}")
     print(f"  SQLMap    : {settings.sqlmap_path} ({'ready' if settings.sqlmap_path.is_file() else 'MISSING'})")
     print("  Scope     : " + (
+        "public targets enabled (authorized CTF use only)"
+        if settings.allow_public_targets else
         "allowlist " + ", ".join(settings.allowed_hosts)
         if settings.allowed_hosts
         else "loopback/private networks only"

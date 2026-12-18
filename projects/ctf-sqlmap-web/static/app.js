@@ -131,7 +131,10 @@ function renderHealth() {
   healthPill.title = health.sqlmap_path || "SQLMap 路径未配置";
 
   const allowed = health.allowed_hosts || [];
-  if (allowed.length > 0) {
+  if (health.allow_public_targets) {
+    scopePill.textContent = "公网目标已启用";
+    scopePill.title = "ALLOW_PUBLIC_TARGETS=1；仅测试明确获授权的 CTF 目标";
+  } else if (allowed.length > 0) {
     scopePill.textContent = `白名单 ${allowed.length} 个主机`;
     scopePill.title = allowed.join(", ");
   } else {
@@ -139,10 +142,12 @@ function renderHealth() {
     scopePill.title = "可通过 ALLOWED_HOSTS 添加公网 CTF 靶场";
   }
 
-  if (allowed.length > 0) {
+  if (health.allow_public_targets) {
+    scopeNote.textContent = "公网目标访问已启用；本机/内网策略和特殊地址拦截仍然生效。仅用于已获授权的 CTF 目标。";
+  } else if (allowed.length > 0) {
     scopeNote.textContent = `目标范围：白名单（${allowed.join(", ")}）+ 本机/私有网络策略`;
   } else {
-    scopeNote.textContent = "目标范围：本机回环、私有网络；公网 CTF 域名需加入 ALLOWED_HOSTS。";
+    scopeNote.textContent = "目标范围：本机回环、私有网络；公网 CTF 目标需配置 local.env 或 ALLOWED_HOSTS 后重启。";
   }
 
   if (!ready) {
