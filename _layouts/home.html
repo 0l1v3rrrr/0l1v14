@@ -186,9 +186,7 @@ footer{font-size:12px;padding:28px 0}.foot{gap:12px}
 <button type="button" class="pet-zone pet-head" aria-label="摸摸猫头"></button>
 <button type="button" class="pet-zone pet-tail" aria-label="碰碰猫尾巴"></button>
 <div class="pet-speech" role="status" aria-live="polite" aria-atomic="true"></div>
-<svg class="pet-treat" viewBox="0 0 28 20" aria-hidden="true"><path fill="currentColor" d="M1 4h3v3h3V5h4V3h9v2h4v3h3v4h-3v3h-4v2h-9v-2H7v-2H4v3H1z"/><path fill="#092116" d="M19 7h3v3h-3zM12 7h2v6h-2z"/></svg>
 </div>
-<button class="pet-feed" type="button" aria-label="喂猫咪一条小鱼" title="喂一口"><svg viewBox="0 0 28 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M1 4h3v3h3V5h4V3h9v2h4v3h3v4h-3v3h-4v2h-9v-2H7v-2H4v3H1z"/><path stroke="#092116" d="M20 7v2m-7-2v6"/></svg><span class="feed-label">喂一口</span><span class="feed-hint">给主厨加餐</span></button>
 <div class="local-weather" data-state="loading" role="status" hidden>
   <span class="weather-status">正在获取当地天气…</span>
   <span class="place"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg><span class="city"></span></span><i></i>
@@ -300,7 +298,7 @@ $('#term form').onsubmit=e=>{
     case 'open':{const post=/^[1-9]\d*$/.test(arg)?posts[Number(arg)-1]:null;if(post)location.href=post.href;else printLine('没有这个编号，请输入 posts 查看文章。');break}
     case 'find':term.close();filterPosts(arg);$('#posts').scrollIntoView();search.focus();break;
     case 'about':case 'whoami':printLine($('#about .inside p').textContent);printLine('↗ GitHub','https://github.com/0l1v3rrrr');break;
-    case 'cat':activity();say('purr',pick(['喵，终端里也能找到我！','主厨在线，小鱼备好了吗？','写累了就休息一下，猫猫陪着你。']));printLine('🐾 '+(mood==='eating'?'猫猫正在嚼小鱼，稍等一下。':$('.pet-speech').textContent));break;
+    case 'cat':activity();say('purr',pick(['喵，终端里也能找到我！','主厨在线，今天也要开心做题喵。','写累了就休息一下，猫猫陪着你。']));printLine('🐾 '+$('.pet-speech').textContent);break;
     case 'clear':log.replaceChildren();break;
     case 'exit':term.close();break;
     default:printLine('暂不支持这个命令，输入 help 查看用法。');
@@ -363,7 +361,7 @@ function display(frame){
   path(green,2,33,105,36,108,39,105,36,111,33,105);
   for(let i=0;i<2;i++){let x=32+i*7;let d=frame?2:-2;path(mid,1,x,92,x,89,x+d,86,x+d,83,x,80)}
 
-  const sleepy=mood==='sleep', bashful=mood==='tail', eating=mood==='eating', happy=['purr','shy','flag','full'].includes(mood);
+  const sleepy=mood==='sleep', bashful=mood==='tail', happy=['purr','shy','flag'].includes(mood);
   const pink='#ff90b8';
   if(bashful){
     // Curl the tip back towards the body.
@@ -374,9 +372,8 @@ function display(frame){
     box(188,100+tip,5,5,green);
     box(189,101+tip,3,2,ice);
   }else{
-    const wag=eating||mood==='full'?(frame%2)*2:0;
-    path(light,6,173,109,187,109,194,103,195+wag,95,191+wag,90,187+wag,91);
-    path(ink,4,174,110,187,110,195,103,196+wag,95,192+wag,91,188+wag,92);
+    path(light,6,173,109,187,109,194,103,195,95,191,90,187,91);
+    path(ink,4,174,110,187,110,195,103,196,95,192,91,188,92);
   }
   if(sleepy){
     rect(146,93,42,24,9,light,ink);
@@ -405,7 +402,7 @@ function display(frame){
   const curious=mood==='curious';
   if(sleepy)ctx.translate(-4,27);
   else if(curious)ctx.translate(0,-3);
-  else if(happy||eating)ctx.translate(0,eating?frame%2:2);
+  else if(happy)ctx.translate(0,2);
   // Lower the ears and tuck the chin when the tail is touched.
   if(bashful){
     ctx.translate(0,2);
@@ -431,7 +428,7 @@ function display(frame){
   }
   for(const x of [144,161]){
     if(sleepy)path(light,1,x,74,x+2,76,x+5,76,x+7,74);
-    else if(happy||eating)path(ice,2,x-1,75,x+2,72,x+3,72,x+6,75);
+    else if(happy)path(ice,2,x-1,75,x+2,72,x+3,72,x+6,75);
     else if(bashful){
       // Big dark eyes, mint rims and two catchlights.
       rect(x-1,70,8,9,2,green,ink);
@@ -448,11 +445,7 @@ function display(frame){
     path(green,1,ear,54,ear,48,ear+(ear===137?6:-6),54);
   }
   box(154,78,3,1,green);box(155,79,1,2,light);
-  if(eating){
-    if(frame%2)rect(152,81,7,4,1,green,ink);
-    else path(light,1,152,82,155,83,158,82);
-    box(157,84,2,1,ice);
-  }else if(bashful)path(ice,1,152,83,154,81,156,81,158,83);
+  if(bashful)path(ice,1,152,83,154,81,156,81,158,83);
   else path(light,1,152,81,153,82,155,81,157,82,158,81);
   for(const y of [79,82]){line(130,y-1,141,y,mid);line(170,y,181,y-1,mid)}
   if(mood==='shy'||mood==='flag'){
@@ -473,35 +466,9 @@ function display(frame){
 }
 let mood='idle',tick=0,hideTimer,idleTimer,lastPet=-Infinity,streak=0,previous='',lastActive=0;
 const bubble=$('.pet-speech'),head=$('.pet-head'),tail=$('.pet-tail');
-const feedButton=$('.pet-feed'),petStage=$('.pet-stage');
-let feedTimer,feedCooldown=0;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 const reduceAnimations=()=>motion.matches||document.body.dataset.motionReduced==='true';
 window.addEventListener('olivia:motion',()=>display(0));
-function cancelFeeding(){
-  clearTimeout(feedTimer);
-  delete petStage.dataset.feeding;
-  feedButton.removeAttribute('aria-busy');
-  feedButton.querySelector('.feed-label').textContent='喂一口';
-}
-feedButton.addEventListener('click',()=>{
-  activity();
-  const now=performance.now();
-  if(mood==='eating'){bubble.textContent='还在嚼呢……';return}
-  if(now<feedCooldown){say('full','吃饱啦，摸摸头也很开心喵。');return}
-  clearTimeout(hideTimer);
-  streak=0;
-  petStage.dataset.feeding='true';
-  feedButton.setAttribute('aria-busy','true');
-  feedButton.querySelector('.feed-label').textContent='正在加餐';
-  setPose('eating');
-  bubble.textContent='啊呜，小鱼好香！';
-  feedTimer=setTimeout(()=>{
-    cancelFeeding();
-    feedCooldown=performance.now()+2200;
-    say('full',pick(['好吃！今天的 flag 也会这么好找吗？','收下这条鱼，陪你再看一道题。','喵，厨房今天加餐！']));
-  },1900);
-});
 function setPose(next){
   mood=next;
   display(tick%2);
@@ -512,7 +479,6 @@ function rest(){
   setPose('idle');
 }
 function say(next,text){
-  if(mood==='eating'&&next!=='full')return;
   clearTimeout(hideTimer);
   setPose(next);
   bubble.textContent=text;
@@ -579,7 +545,7 @@ for(const event of ['pointerdown','pointermove','keydown','scroll']){
   window.addEventListener(event,activity,{passive:true});
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){clearTimeout(idleTimer);lastActive=0;cancelFeeding();rest()}
+  if(document.hidden){clearTimeout(idleTimer);lastActive=0;rest()}
   else activity();
 });
 display(0);

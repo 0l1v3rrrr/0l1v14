@@ -12,14 +12,6 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 @keyframes code-drift{0%,100%{opacity:0;transform:translateY(-28px)}20%,70%{opacity:.7}90%{opacity:0;transform:translateY(100px)}}
 .terminal-open .ambient{opacity:.3}
 body[data-page-hidden=true] .ambient-code span{animation-play-state:paused}
-.pet-feed{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:3px 12px;margin:-4px 0 7px;border:1px solid #294d36;border-radius:18px;background:#101e16;color:#9cf8bb;font:13px/1.5 var(--mono),"Microsoft YaHei",sans-serif;touch-action:manipulation;transition:background .15s,border-color .15s}
-.pet-feed svg{width:23px;height:20px;image-rendering:pixelated}
-.pet-feed:hover{background:#173321;border-color:#66df91}
-.feed-hint{color:#7e9788;font-size:11px;border-left:1px solid #294d36;padding-left:8px}
-.pet-feed[aria-busy=true]{border-color:#67da92;color:#c7ffda}
-.pet-treat{position:absolute;left:38%;top:79%;width:28px;height:20px;opacity:0;color:#8dffc0;pointer-events:none;filter:drop-shadow(0 0 4px #55ff9033);image-rendering:pixelated;fill:none;stroke:none}
-.pet-stage[data-feeding=true] .pet-treat{animation:fish-delivery .65s steps(12,end) both}
-@keyframes fish-delivery{0%{opacity:0;transform:translate(-8px,10px) rotate(-18deg)}12%{opacity:1}72%{opacity:1;transform:translate(30cqw,-21cqw) rotate(5deg)}100%{opacity:0;transform:translate(34cqw,-16cqw) scale(.35)}}
 #term{width:min(680px,94vw)}
 #term .terminal-top>span{display:flex;align-items:center;gap:10px;font-size:13px}
 .terminal-dot{height:7px;width:7px;border-radius:50%;background:var(--g);box-shadow:0 0 9px #55ff9040}
@@ -39,5 +31,5 @@ body[data-page-hidden=true] .ambient-code span{animation-play-state:paused}
 body[data-motion-reduced=true] *,body[data-motion-reduced=true] *::before,body[data-motion-reduced=true] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 body[data-motion-reduced=true] .ambient{display:none}
 html:has(body[data-motion-reduced=true]){scroll-behavior:auto}
-@media(max-width:680px),(pointer:coarse){.ambient{display:none}.feed-hint{display:none}.pet-feed{margin-top:-5px}.pet-stage[data-feeding=true] .pet-treat{animation:none}#term .terminal-top{padding:10px 12px}#term .inside{padding:15px}#term #log{font-size:13px}#term form{font-size:14px}}
+@media(max-width:680px),(pointer:coarse){.ambient{display:none}#term .terminal-top{padding:10px 12px}#term .inside{padding:15px}#term #log{font-size:13px}#term form{font-size:14px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.ambient{display:none}*,*::before,*::after{animation:none!important;transition:none!important}}
