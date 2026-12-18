@@ -25,7 +25,14 @@ class LocalConfigTests(unittest.TestCase):
         self.project.mkdir()
         self.user = self.root / "user" / "SQLMapCTFRunner"
         self.user.mkdir(parents=True)
-        environment = patch.dict(os.environ, {"LOCALAPPDATA": str(self.user.parent)}, clear=True)
+        # Isolate app configuration while preserving Windows subprocess essentials
+        # such as SystemRoot and the Python installation's environment.
+        isolated_environment = {
+            key: value for key, value in os.environ.items()
+            if key not in config.CONFIG_KEYS and key != "LOCALAPPDATA"
+        }
+        isolated_environment["LOCALAPPDATA"] = str(self.user.parent)
+        environment = patch.dict(os.environ, isolated_environment, clear=True)
         environment.start()
         self.addCleanup(environment.stop)
 
@@ -177,7 +184,7 @@ class LocalConfigTests(unittest.TestCase):
                     break
                 self.assertLess(time.monotonic(), deadline)
                 time.sleep(0.05)
-            self.assertEqual(result["job"]["status"], "completed")
+            self.assertEqual(result["job"]["status"], "completed", result)
             self.assertEqual(result["job"]["flags"], ["flag{fake_demo_flag}"])
             status, _ = request("POST", "/api/jobs", {
                 "target_url": "http://169.254.169.254/", "authorized": True,
