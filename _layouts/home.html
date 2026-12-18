@@ -183,6 +183,7 @@ footer{font-size:12px;padding:28px 0}.foot{gap:12px}
 <a class="action" href="#posts"><svg viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>浏览文章</a></div>
 </div>
 <div class="art"><div class="pet-stage"><canvas width="216" height="144" aria-label="守在复古电脑旁的像素猫" role="img"></canvas>
+<button type="button" id="openComputerTerm" class="computer-screen" aria-label="点击电脑屏幕打开终端" aria-haspopup="dialog" aria-controls="term" title="点击屏幕打开终端"></button>
 <button type="button" class="pet-zone pet-head" aria-label="摸摸猫头"></button>
 <button type="button" class="pet-zone pet-tail" aria-label="碰碰猫尾巴"></button>
 <div class="pet-speech" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -245,10 +246,15 @@ for(const modal of document.querySelectorAll('dialog')){
   modal.onclick=e=>{if(e.target===modal)modal.close()};
 }
 $('#bio').onclick=()=>$('#about').showModal();
-$('#openTerm').onclick=()=>{term.showModal();command.focus()};
+for(const trigger of document.querySelectorAll('#openTerm,#openComputerTerm')){
+  trigger.addEventListener('click',()=>{
+    if(!term.open)term.showModal();
+    document.body.classList.add('terminal-open');
+    command.focus();
+  });
+}
 term.querySelector('[data-minimize]').onclick=()=>term.close();
 term.addEventListener('close',()=>{document.body.classList.remove('terminal-open')});
-$('#openTerm').addEventListener('click',()=>document.body.classList.add('terminal-open'));
 function printLine(s,link){
   let line=document.createElement('div');
   if(link){

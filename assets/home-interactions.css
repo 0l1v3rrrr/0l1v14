@@ -33,3 +33,7 @@ body[data-motion-reduced=true] .ambient{display:none}
 html:has(body[data-motion-reduced=true]){scroll-behavior:auto}
 @media(max-width:680px),(pointer:coarse){.ambient{display:none}#term .terminal-top{padding:10px 12px}#term .inside{padding:15px}#term #log{font-size:13px}#term form{font-size:14px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.ambient{display:none}*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Limit the terminal shortcut to the CRT screen, clear of the cat. */
+.computer-screen{position:absolute;left:30.092593%;top:22.916667%;width:26.851852%;height:29.861111%;touch-action:manipulation;-webkit-tap-highlight-color:transparent;border-radius:3px}
+.computer-screen:hover,.computer-screen:focus-visible{box-shadow:inset 0 0 0 1px #55ff9080,inset 0 0 16px #55ff9020}
