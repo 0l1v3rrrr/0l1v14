@@ -501,6 +501,37 @@ class ManualWafTests(unittest.TestCase):
         self.assertEqual(result.flags, ["CTF2{post_baseline}"])
         self.assertEqual(result.injection_parameters, ["POST 响应"])
 
+    def test_query_splice_after_php_array_output(self) -> None:
+        class FakePostSession:
+            last_headers: list[tuple[str, str]] = []
+            last_cookies: list[tuple[str, str]] = []
+
+            def post(
+                self,
+                url: str,
+                body: str,
+                content_type: str = "",
+            ) -> tuple[int, str, str]:
+                value = urllib.parse.parse_qs(body).get("query", [""])[0]
+                if value == "*,1":
+                    return 200, "text/html", "Array ( [0] => CTF2{query_splice} [1] => 1 )"
+                return 200, "text/html", "Array ( [0] => 1 )"
+
+        result = manual_waf._try_post_login_bypass(
+            target_url="http://127.0.0.1:8099/",
+            post_data="query=1",
+            headers="",
+            session=FakePostSession(),  # type: ignore[arg-type]
+            log=lambda message: None,
+            flag_re=runner.compile_flag_regex(""),
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(result.flags, ["CTF2{query_splice}"])
+        self.assertEqual(
+            result.injection_parameters,
+            ["query (POST, 查询拼接)"],
+        )
+
     def test_get_baseline_flag_is_recorded(self) -> None:
         class FakeSession:
             last_headers: list[tuple[str, str]] = []
