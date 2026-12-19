@@ -15,6 +15,10 @@ categories: [项目]
 - [公网目标配置模板]({{ "/projects/ctf-sqlmap-web/local.env.example" | relative_url }})
 - [安全说明]({{ "/projects/ctf-sqlmap-web/SECURITY.md" | relative_url }})
 
+## 本次更新
+
+已同步人工复核后的项目版本，包括页面侦察、单请求实验台、更新后的任务流程及配套文档。源码和下载 ZIP 保持同步。
+
 ## 运行方式
 
 这是需要自行部署的本地工具。使用者需要在自己的电脑安装 Python 和 sqlmap，再按 README 中的步骤启动。默认只监听本机地址 `127.0.0.1`。GitHub Pages 只用于展示文章、文档和下载源码，不会替访问者运行 sqlmap，也不提供在线扫描服务。
@@ -23,7 +27,7 @@ categories: [项目]
 
 ## 公网目标配置
 
-默认只允许本机和内网目标。按配置文件方式使用时，请将项目中的 `local.env.example` 复制为项目根目录的 `local.env`，或 Windows 的 `%LOCALAPPDATA%\SQLMapCTFRunner\local.env`，确认其中包含 `ALLOW_PUBLIC_TARGETS=1`。添加后需要停止旧服务并重新启动，才能访问公网网站。页面会显示“公网目标已启用”。
+默认只允许本机和内网目标。使用 Windows 快捷方式启动时，请将 `local.env.example` 复制为 `%LOCALAPPDATA%\SQLMapCTFRunner\local.env`，确认包含 `ALLOW_PUBLIC_TARGETS=1`。停止旧服务并通过快捷方式重新启动后，才可访问白名单以外的公网目标。直接执行 `python app.py` 时，请按 README 设置环境变量，当前版本不会自动读取项目根目录的 `local.env`。
 
 这个开关仅用于你明确获授权的 CTF 或靶场，也可保持关闭并使用 `ALLOWED_HOSTS` 单独配置题目域名。开源仓库只提供模板，请保管好自己的实际配置。
 

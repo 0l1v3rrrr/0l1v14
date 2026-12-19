@@ -36,12 +36,14 @@ $runtimeDir = Join-Path $env:LOCALAPPDATA 'SQLMapCTFRunner'
 New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
 
 $shell = New-Object -ComObject WScript.Shell
+$runtimeIcon = Join-Path $runtimeDir 'app.ico'
+Copy-Item -LiteralPath $icon -Destination $runtimeIcon -Force
 
 $shortcut = $shell.CreateShortcut($desktopLink)
 $shortcut.TargetPath = $powershell
 $shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $openScript + '"'
 $shortcut.WorkingDirectory = $projectDir
-$shortcut.IconLocation = $icon + ',0'
+$shortcut.IconLocation = $runtimeIcon + ',0'
 $shortcut.Description = 'Open SQLMap CTF Runner'
 $shortcut.WindowStyle = 7
 $shortcut.Save()
@@ -51,7 +53,7 @@ if ($StartOnLogin) {
     $shortcut.TargetPath = $powershell
     $shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $serverScript + '"'
     $shortcut.WorkingDirectory = $projectDir
-    $shortcut.IconLocation = $icon + ',0'
+    $shortcut.IconLocation = $runtimeIcon + ',0'
     $shortcut.Description = 'Start SQLMap CTF Runner local server at login'
     $shortcut.WindowStyle = 7
     $shortcut.Save()

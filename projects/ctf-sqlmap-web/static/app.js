@@ -41,6 +41,18 @@ const terminal = $("#terminal");
 const terminalEmpty = $("#terminal-empty");
 const historyList = $("#history-list");
 const copyLogsButton = $("#copy-logs");
+const reconBtn = $("#recon-btn");
+const reconStatus = $("#recon-status");
+const reconResult = $("#recon-result");
+const probeSendBtn = $("#probe-send-btn");
+const probeMethod = $("#probe-method");
+const probeUrl = $("#probe-url");
+const probeExtraHeaders = $("#probe-extra-headers");
+const probeBody = $("#probe-body");
+const probeFollow = $("#probe-follow");
+const probeStatus = $("#probe-status");
+const probeResult = $("#probe-result");
+let probeUrlDirty = false;
 
 const state = {
   health: null,
@@ -131,9 +143,11 @@ function renderHealth() {
   healthPill.title = health.sqlmap_path || "SQLMap 路径未配置";
 
   const allowed = health.allowed_hosts || [];
-  if (health.allow_public_targets) {
-    scopePill.textContent = "公网目标已启用";
-    scopePill.title = "ALLOW_PUBLIC_TARGETS=1；仅测试明确获授权的 CTF 目标";
+  const publicTargetsAllowed = Boolean(health.allow_public_targets);
+  scopePill.classList.toggle("pill-open", publicTargetsAllowed);
+  if (publicTargetsAllowed) {
+    scopePill.textContent = "公网目标已允许";
+    scopePill.title = "已启用 ALLOW_PUBLIC_TARGETS；仍需你确认目标已获授权";
   } else if (allowed.length > 0) {
     scopePill.textContent = `白名单 ${allowed.length} 个主机`;
     scopePill.title = allowed.join(", ");
@@ -142,12 +156,12 @@ function renderHealth() {
     scopePill.title = "可通过 ALLOWED_HOSTS 添加公网 CTF 靶场";
   }
 
-  if (health.allow_public_targets) {
-    scopeNote.textContent = "公网目标访问已启用；本机/内网策略和特殊地址拦截仍然生效。仅用于已获授权的 CTF 目标。";
+  if (publicTargetsAllowed) {
+    scopeNote.textContent = "目标范围：本机、私有网络及任意公网目标（已开启 CTF 模式；仍需你确认授权）。";
   } else if (allowed.length > 0) {
     scopeNote.textContent = `目标范围：白名单（${allowed.join(", ")}）+ 本机/私有网络策略`;
   } else {
-    scopeNote.textContent = "目标范围：本机回环、私有网络；公网 CTF 目标需配置 local.env 或 ALLOWED_HOSTS 后重启。";
+    scopeNote.textContent = "目标范围：本机回环、私有网络；公网 CTF 域名需加入 ALLOWED_HOSTS。";
   }
 
   if (!ready) {
@@ -583,6 +597,8 @@ function buildPayload() {
     row_limit: Number(data.get("row_limit") || 100),
     forms: $("#forms").checked,
     random_agent: $("#random-agent").checked,
+    tamper: String(data.get("tamper") || "").trim(),
+    auto_waf: $("#auto-waf").checked,
     flag_regex: String(data.get("flag_regex") || "").trim(),
     authorized: authorized.checked,
   };
@@ -679,6 +695,323 @@ async function copyLogs() {
   }, 1200);
 }
 
+function setLabStatus(element, message, kind = "") {
+  element.textContent = message;
+  element.classList.toggle("is-error", kind === "error");
+  element.classList.toggle("is-ok", kind === "ok");
+}
+
+function requireLabContext() {
+  if (!authorized.checked) {
+    throw new Error("请先在上方主表单勾选授权确认。");
+  }
+  let target = targetInput.value.trim();
+  if (!target && state.currentJob && state.currentJob.target_url) {
+    target = state.currentJob.target_url;
+  }
+  if (!target) {
+    throw new Error("请先填写上方的目标 URL。");
+  }
+  return {
+    target_url: target,
+    cookie: $("#cookie").value,
+    headers: $("#headers").value,
+  };
+}
+
+function makeLabPre(text) {
+  const pre = document.createElement("pre");
+  pre.className = "lab-pre";
+  pre.textContent = text || "";
+  return pre;
+}
+
+function makeLabCard(title) {
+  const card = document.createElement("div");
+  card.className = "lab-card";
+  const heading = document.createElement("div");
+  heading.className = "lab-card-title";
+  heading.textContent = title;
+  card.append(heading);
+  return card;
+}
+
+function fillTargetFromRequest(suggested) {
+  targetInput.value = suggested.url || "";
+  $("#post-data").value = suggested.method === "POST" ? suggested.body || "" : "";
+  probeMethod.value = suggested.method === "POST" ? "POST" : "GET";
+  probeUrl.value = suggested.url || "";
+  probeBody.value = suggested.method === "POST" ? suggested.body || "" : "";
+  probeUrlDirty = false;
+  setLabStatus(reconStatus, "已填入主表单和单请求实验台，请检查后点击发送或开始探测。", "ok");
+  targetInput.focus();
+  targetInput.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function makeUseButton(label, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "ghost-button";
+  button.textContent = label;
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function renderRecon(data) {
+  reconResult.replaceChildren();
+  reconResult.hidden = false;
+
+  const summary = document.createElement("div");
+  summary.className = "lab-summary";
+  summary.textContent = `HTTP ${data.status || "-"} · ${data.title || "无标题"} · ${data.url || ""}`;
+  reconResult.append(summary);
+
+  const forms = Array.isArray(data.forms) ? data.forms : [];
+  if (forms.length) {
+    const heading = document.createElement("div");
+    heading.className = "lab-subheading";
+    heading.textContent = `表单 · ${forms.length}`;
+    reconResult.append(heading);
+    forms.forEach((formInfo, index) => {
+      const card = makeLabCard(`#${index + 1} ${formInfo.method || "GET"} → ${formInfo.action || ""}`);
+      const fields = Array.isArray(formInfo.fields) ? formInfo.fields : [];
+      if (fields.length) {
+        const list = document.createElement("div");
+        list.className = "lab-fields";
+        fields.forEach((field) => {
+          const row = document.createElement("div");
+          row.className = "lab-field-row";
+          const name = document.createElement("code");
+          name.textContent = field.name;
+          const meta = document.createElement("span");
+          const value = field.value ? ` = ${field.value}` : "";
+          meta.textContent = `${field.type || "text"}${value}`;
+          row.append(name, meta);
+          list.append(row);
+        });
+        card.append(list);
+      } else {
+        const empty = document.createElement("div");
+        empty.className = "hint";
+        empty.textContent = "此表单没有可提交字段。";
+        card.append(empty);
+      }
+      if (formInfo.suggested && formInfo.suggested.url) {
+        const actions = document.createElement("div");
+        actions.className = "lab-card-actions";
+        actions.append(
+          makeUseButton("填入主表单", () => fillTargetFromRequest(formInfo.suggested)),
+        );
+        card.append(actions);
+      }
+      reconResult.append(card);
+    });
+  } else {
+    const none = document.createElement("div");
+    none.className = "hint";
+    none.textContent = "未发现 HTML 表单。";
+    reconResult.append(none);
+  }
+
+  const links = (Array.isArray(data.links) ? data.links : [])
+    .filter((link) => Array.isArray(link.params) && link.params.length > 0);
+  if (links.length) {
+    const heading = document.createElement("div");
+    heading.className = "lab-subheading";
+    heading.textContent = `带参数的链接 · ${links.length}`;
+    reconResult.append(heading);
+    const seen = new Set();
+    for (const link of links) {
+      if (seen.has(link.url)) {
+        continue;
+      }
+      seen.add(link.url);
+      const card = makeLabCard(link.url);
+      const params = document.createElement("div");
+      params.className = "lab-field-row";
+      params.textContent = `参数：${link.params.join(", ")}`;
+      card.append(params);
+      const actions = document.createElement("div");
+      actions.className = "lab-card-actions";
+      actions.append(
+        makeUseButton("填入主表单", () =>
+          fillTargetFromRequest({ method: "GET", url: link.url, body: "" }),
+        ),
+      );
+      card.append(actions);
+      reconResult.append(card);
+    }
+  }
+
+  const comments = Array.isArray(data.comments) ? data.comments : [];
+  if (comments.length) {
+    const heading = document.createElement("div");
+    heading.className = "lab-subheading";
+    heading.textContent = `HTML 注释 · ${comments.length}`;
+    reconResult.append(heading);
+    reconResult.append(makeLabPre(comments.map((item, index) => `#${index + 1} ${item}`).join("\n")));
+  }
+}
+
+async function runRecon() {
+  let context;
+  try {
+    context = requireLabContext();
+  } catch (error) {
+    setLabStatus(reconStatus, error.message, "error");
+    return;
+  }
+  reconBtn.disabled = true;
+  reconResult.hidden = true;
+  setLabStatus(reconStatus, "正在抓取并解析页面…");
+  try {
+    const data = await api("/api/recon", {
+      method: "POST",
+      body: JSON.stringify({ ...context, authorized: true }),
+    });
+    renderRecon(data);
+    setLabStatus(
+      reconStatus,
+      `侦察完成：HTTP ${data.status || "-"}，表单 ${Array.isArray(data.forms) ? data.forms.length : 0} 个，`
+        + `带参数链接 ${(data.links || []).filter((link) => link.params?.length).length} 个，`
+        + `注释 ${Array.isArray(data.comments) ? data.comments.length : 0} 条。`,
+      "ok",
+    );
+  } catch (error) {
+    setLabStatus(reconStatus, `侦察失败：${error.message}`, "error");
+  } finally {
+    reconBtn.disabled = false;
+  }
+}
+
+function renderProbeResponse(data) {
+  probeResult.replaceChildren();
+  probeResult.hidden = false;
+
+  const summary = document.createElement("div");
+  summary.className = "lab-summary";
+  summary.textContent = data.status
+    ? `HTTP ${data.status} · ${data.elapsed_ms} ms · ${data.body_bytes} bytes`
+    : `请求失败：${data.error || "未知错误"}`;
+  probeResult.append(summary);
+
+  const flags = Array.isArray(data.flags) ? data.flags : [];
+  if (flags.length) {
+    const flagBox = document.createElement("div");
+    flagBox.className = "lab-flags";
+    flags.forEach((flag) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "flag-chip";
+      button.textContent = flag;
+      button.title = "点击复制 flag";
+      button.addEventListener("click", () => copyFlag(button, flag));
+      flagBox.append(button);
+    });
+    probeResult.append(flagBox);
+  }
+
+  const meta = document.createElement("div");
+  meta.className = "lab-kv";
+  const addMeta = (label, value) => {
+    const item = document.createElement("span");
+    const strong = document.createElement("strong");
+    strong.textContent = `${label}: `;
+    item.append(strong, document.createTextNode(value));
+    meta.append(item);
+  };
+  addMeta("耗时", `${data.elapsed_ms} ms`);
+  addMeta("最终 URL", data.final_url || data.url || "");
+  if (data.status) {
+    addMeta("状态", String(data.status));
+  }
+  probeResult.append(meta);
+
+  const headers = Array.isArray(data.headers) ? data.headers : [];
+  if (headers.length) {
+    const heading = document.createElement("div");
+    heading.className = "lab-subheading";
+    heading.textContent = "响应头";
+    probeResult.append(heading);
+    probeResult.append(
+      makeLabPre(headers.map(([name, value]) => `${name}: ${value}`).join("\n")),
+    );
+  }
+
+  const cookies = Array.isArray(data.cookies) ? data.cookies : [];
+  if (cookies.length) {
+    const heading = document.createElement("div");
+    heading.className = "lab-subheading";
+    heading.textContent = "Cookies";
+    probeResult.append(heading);
+    probeResult.append(
+      makeLabPre(cookies.map((item) => `${item.name}=${item.value}`).join("; ")),
+    );
+  }
+
+  const bodyHeading = document.createElement("div");
+  bodyHeading.className = "lab-subheading";
+  bodyHeading.textContent = "响应 Body";
+  probeResult.append(bodyHeading);
+  probeResult.append(makeLabPre(data.body_preview || data.body || ""));
+  if (data.body_truncated) {
+    const note = document.createElement("div");
+    note.className = "hint";
+    note.textContent = "响应体超过 200000 字符，只显示前 200000 字符。";
+    probeResult.append(note);
+  }
+}
+
+async function sendProbe() {
+  if (!authorized.checked) {
+    setLabStatus(probeStatus, "请先在上方主表单勾选授权确认。", "error");
+    return;
+  }
+  let url = probeUrl.value.trim();
+  if (!url && state.currentJob && state.currentJob.target_url) {
+    url = state.currentJob.target_url;
+    probeUrl.value = url;
+  }
+  if (!url) {
+    setLabStatus(probeStatus, "请填写单请求 URL。", "error");
+    probeUrl.focus();
+    return;
+  }
+  probeSendBtn.disabled = true;
+  probeResult.hidden = true;
+  setLabStatus(probeStatus, "正在发送请求…");
+  try {
+    const method = probeMethod.value === "POST" ? "POST" : "GET";
+    const data = await api("/api/request", {
+      method: "POST",
+      body: JSON.stringify({
+        method,
+        url,
+        body: method === "POST" ? probeBody.value : "",
+        cookie: $("#cookie").value,
+        headers: $("#headers").value,
+        extra_headers: probeExtraHeaders.value,
+        follow_redirects: probeFollow.checked,
+        flag_regex: $("#flag-regex").value,
+        authorized: true,
+      }),
+    });
+    renderProbeResponse(data);
+    const flagCount = Array.isArray(data.flags) ? data.flags.length : 0;
+    setLabStatus(
+      probeStatus,
+      data.status
+        ? `HTTP ${data.status} · ${data.elapsed_ms} ms${flagCount ? ` · 匹配 ${flagCount} 个 flag` : ""}`
+        : `请求失败：${data.error || "未知错误"}`,
+      data.status && data.status < 400 ? "ok" : "error",
+    );
+  } catch (error) {
+    setLabStatus(probeStatus, `发送失败：${error.message}`, "error");
+  } finally {
+    probeSendBtn.disabled = false;
+  }
+}
+
 async function init() {
   form.addEventListener("submit", submitJob);
   form.querySelectorAll('input[name="mode"]').forEach((radio) => {
@@ -687,6 +1020,17 @@ async function init() {
   $("#refresh-history").addEventListener("click", refreshHistory);
   cancelButton.addEventListener("click", cancelJob);
   copyLogsButton.addEventListener("click", copyLogs);
+  reconBtn.addEventListener("click", runRecon);
+  probeSendBtn.addEventListener("click", sendProbe);
+  probeUrl.addEventListener("input", () => {
+    probeUrlDirty = true;
+  });
+  targetInput.addEventListener("input", () => {
+    if (!probeUrlDirty) {
+      probeUrl.value = targetInput.value;
+    }
+  });
+  probeUrl.value = targetInput.value;
 
   await loadHealth();
   updateModeUi();

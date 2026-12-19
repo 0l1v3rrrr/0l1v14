@@ -38,6 +38,22 @@ try {
     $outLog = Join-Path $runtimeDir 'server.out.log'
     $errLog = Join-Path $runtimeDir 'server.err.log'
     $env:PYTHONDONTWRITEBYTECODE = '1'
+
+    $localEnv = Join-Path $runtimeDir 'local.env'
+    if (Test-Path -LiteralPath $localEnv) {
+        Get-Content -LiteralPath $localEnv -Encoding UTF8 | ForEach-Object {
+            $line = $_.Trim()
+            if ($line -and -not $line.StartsWith('#') -and $line.Contains('=')) {
+                $name, $value = $line -split '=', 2
+                $name = $name.Trim()
+                $value = $value.Trim()
+                if ($name) {
+                    [Environment]::SetEnvironmentVariable($name, $value, 'Process')
+                }
+            }
+        }
+    }
+
     $arguments = $prefixArgs + @('app.py', '--port', '8787')
     Start-Process -FilePath $python -ArgumentList $arguments -WorkingDirectory $projectDir -WindowStyle Hidden -RedirectStandardOutput $outLog -RedirectStandardError $errLog
 } catch {

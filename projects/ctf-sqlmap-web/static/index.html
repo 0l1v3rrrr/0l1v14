@@ -32,6 +32,7 @@
         <span id="health-text">检查环境</span>
       </span>
       <span class="pill pill-muted" id="scope-pill" title="允许的目标范围">加载范围</span>
+      <a class="pill pill-muted" href="#lab-section" title="页面侦察与单请求实验台">侦察 / 实验台</a>
     </div>
   </header>
 
@@ -86,7 +87,7 @@
           <details class="advanced">
             <summary>
               <span>高级选项</span>
-              <span class="summary-note">Cookie / POST / 请求头 / 注入参数</span>
+              <span class="summary-note">Cookie / POST / 请求头 / WAF 绕过</span>
             </summary>
             <div class="advanced-body">
               <label class="field" for="cookie">
@@ -170,6 +171,12 @@
                 </label>
               </div>
 
+              <label class="field" for="tamper">
+                <span class="field-label">Tamper 脚本</span>
+                <input id="tamper" name="tamper" type="text" maxlength="300" spellcheck="false" placeholder="留空自动；例如 space2comment,equaltolike">
+                <span class="hint">手注预检会先尝试；留空时 SQLMap 未命中会自动尝试常用 WAF 绕过，填写后 SQLMap 先按你的脚本运行。</span>
+              </label>
+
               <label class="field" for="flag-regex">
                 <span class="field-label">Flag 正则</span>
                 <input id="flag-regex" name="flag_regex" type="text" spellcheck="false" placeholder="留空匹配 flag{...} / CTF{...} 这类格式">
@@ -184,7 +191,13 @@
                   <input id="random-agent" type="checkbox" checked>
                   <span>随机 User-Agent</span>
                 </label>
+                <label class="toggle">
+                  <input id="auto-waf" type="checkbox" checked>
+                  <span>自动 WAF + 手注/盲注</span>
+                </label>
               </div>
+              <p class="hint">勾选后会先测试页面表单，再测试 URL 参数；如果已填写 POST 数据，则优先使用 POST 数据。</p>
+              <p class="hint">基础扫描失败后还会尝试数字型 GET 参数的 XOR/布尔盲注自动提取。</p>
             </div>
           </details>
 
@@ -265,6 +278,65 @@
       </section>
     </section>
   </main>
+
+  <section class="lab-wrap" id="lab-section" aria-labelledby="lab-title">
+    <div class="lab-heading">
+      <div>
+        <p class="eyebrow">04 / Recon &amp; Lab</p>
+        <h2 id="lab-title">侦察 &amp; 请求实验台</h2>
+      </div>
+      <p class="hint">沿用上方目标、Cookie、自定义请求头和授权确认。用于先找参数、再看单个请求的响应。</p>
+    </div>
+
+    <div class="lab-grid">
+      <section class="panel lab-panel">
+        <div class="panel-heading panel-heading-small">
+          <div>
+            <p class="eyebrow">A / Discovery</p>
+            <h3>页面侦察</h3>
+          </div>
+          <button class="ghost-button" id="recon-btn" type="button">侦察当前目标</button>
+        </div>
+        <p class="hint">抓取目标页面，列出表单、输入参数、链接参数和 HTML 注释线索。</p>
+        <div class="lab-status" id="recon-status">填写上方目标 URL 并勾选授权后点击侦察。</div>
+        <div class="lab-result" id="recon-result" hidden></div>
+      </section>
+
+      <section class="panel lab-panel">
+        <div class="panel-heading panel-heading-small">
+          <div>
+            <p class="eyebrow">B / Raw Request</p>
+            <h3>单请求实验台</h3>
+          </div>
+          <button class="ghost-button" id="probe-send-btn" type="button">发送请求</button>
+        </div>
+        <div class="lab-request-row">
+          <select id="probe-method" aria-label="请求方法">
+            <option value="GET">GET</option>
+            <option value="POST">POST</option>
+          </select>
+          <input id="probe-url" type="text" spellcheck="false" placeholder="http://.../check.php?username=...">
+        </div>
+        <label class="field lab-field" for="probe-extra-headers">
+          <span class="field-label">额外请求头</span>
+          <textarea id="probe-extra-headers" rows="2" spellcheck="false" placeholder="Content-Type: application/json"></textarea>
+          <span class="hint">会叠加主表单的 Cookie 和自定义请求头。</span>
+        </label>
+        <label class="field lab-field" for="probe-body">
+          <span class="field-label">请求 Body</span>
+          <textarea id="probe-body" rows="3" spellcheck="false" placeholder="POST 时填写；JSON 或 a=1&amp;b=2"></textarea>
+        </label>
+        <div class="toggle-row">
+          <label class="toggle">
+            <input id="probe-follow" type="checkbox" checked>
+            <span>跟随跳转</span>
+          </label>
+        </div>
+        <div class="lab-status" id="probe-status">发送后在这里显示状态码、响应头、Cookie 和 flag 候选。</div>
+        <div class="lab-result" id="probe-result" hidden></div>
+      </section>
+    </div>
+  </section>
 
   <footer class="footer">
     <span>SQLMap CTF Runner</span>

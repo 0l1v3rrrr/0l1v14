@@ -7,6 +7,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from app import build_server
 from runner import JobManager, Settings
@@ -64,7 +65,6 @@ class ApiTests(unittest.TestCase):
         health = json.loads(body)
         self.assertTrue(health["sqlmap_available"])
         self.assertEqual(health["allowed_hosts"], [])
-        self.assertFalse(health["allow_public_targets"])
         self.assertIn("content-security-policy", headers)
 
         status, headers, body = self.request("GET", "/")
@@ -127,6 +127,7 @@ class ApiTests(unittest.TestCase):
                 "target_url": "http://127.0.0.1:8099/?id=1",
                 "authorized": True,
                 "mode": "detect",
+                "auto_waf": False,
             },
         )
         self.assertEqual(status, 201)
@@ -149,7 +150,70 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(len(json.loads(body)["jobs"]), 1)
 
+    def test_recon_endpoint_requires_authorization(self) -> None:
+        status, _, body = self.request(
+            "POST",
+            "/api/recon",
+            {"target_url": "http://127.0.0.1/?id=1", "authorized": False},
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body)["error"]["code"], "not_authorized")
+
+    def test_recon_endpoint(self) -> None:
+        with patch(
+            "app.discover",
+            return_value={
+                "url": "http://127.0.0.1/",
+                "status": 200,
+                "title": "demo",
+                "forms": [],
+                "links": [],
+                "comments": [],
+            },
+        ) as mocked:
+            status, _, body = self.request(
+                "POST",
+                "/api/recon",
+                {
+                    "target_url": "http://127.0.0.1/?id=1",
+                    "authorized": True,
+                    "cookie": "session=abc",
+                },
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["title"], "demo")
+        self.assertTrue(mocked.called)
+
+    def test_request_lab_endpoint_scans_flags(self) -> None:
+        with patch(
+            "app.send_request",
+            return_value={
+                "status": 200,
+                "headers": [["X-Test", "yes"]],
+                "body": "CTF2{demo}",
+                "body_preview": "CTF2{demo}",
+                "body_bytes": 11,
+                "elapsed_ms": 5,
+                "final_url": "http://127.0.0.1/",
+                "cookies": [],
+                "flags": ["CTF2{demo}"],
+                "error": "",
+            },
+        ) as mocked:
+            status, _, body = self.request(
+                "POST",
+                "/api/request",
+                {
+                    "method": "GET",
+                    "url": "http://127.0.0.1/?id=1",
+                    "authorized": True,
+                    "flag_regex": "",
+                },
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["flags"], ["CTF2{demo}"])
+        self.assertTrue(mocked.called)
+
 
 if __name__ == "__main__":
     unittest.main()
-

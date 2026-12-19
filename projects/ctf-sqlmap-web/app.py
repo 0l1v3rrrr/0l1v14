@@ -15,9 +15,12 @@ from runner import (
     ScopeError,
     Settings,
     ValidationError,
+    compile_flag_regex,
     load_settings,
     host_is_allowlisted,
+    validate_target_url,
 )
+from recon import discover, send_request
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -166,6 +169,36 @@ def make_handler(manager: JobManager, settings: Settings):
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise ValueError("请求体不是合法 JSON") from exc
 
+        def _discard_body(self) -> None:
+            raw_length = self.headers.get("Content-Length")
+            if raw_length is None:
+                return
+            try:
+                length = int(raw_length)
+            except ValueError:
+                return
+            if 0 < length <= MAX_BODY_BYTES:
+                self.rfile.read(length)
+
+        def _authorized(self, payload: dict) -> bool:
+            return payload.get("authorized") is True
+
+        def _target(self, payload: dict, key: str = "target_url") -> str:
+            value = payload.get(key)
+            if not isinstance(value, str):
+                raise ValidationError("目标 URL 必须是字符串")
+            return validate_target_url(value.strip(), settings)
+
+        def _optional_text(self, payload: dict, key: str, max_length: int) -> str:
+            value = payload.get(key, "")
+            if value is None:
+                return ""
+            if not isinstance(value, str):
+                raise ValidationError(f"{key} 必须是字符串")
+            if len(value) > max_length:
+                raise ValidationError(f"{key} 过长")
+            return value
+
         def do_GET(self) -> None:  # noqa: N802
             if not self._allowed_ui_host():
                 self._error(403, "Host 不在允许的界面访问范围内", "host_not_allowed")
@@ -228,9 +261,93 @@ def make_handler(manager: JobManager, settings: Settings):
                     return
                 self._json(201, job)
                 return
+            if path == "/api/recon":
+                try:
+                    payload = self._read_json_body()
+                except ValueError as exc:
+                    self._error(400, str(exc), "invalid_body")
+                    return
+                if not isinstance(payload, dict):
+                    self._error(400, "请求体必须是 JSON 对象", "invalid_body")
+                    return
+                if not self._authorized(payload):
+                    self._error(400, "请先确认这是已获授权的测试目标", "not_authorized")
+                    return
+                try:
+                    target_url = self._target(payload)
+                    cookie = self._optional_text(payload, "cookie", 8192)
+                    headers = self._optional_text(payload, "headers", 8192)
+                    result = discover(
+                        target_url,
+                        cookie=cookie,
+                        headers=headers,
+                        timeout=float(payload.get("timeout", 10)),
+                    )
+                except ScopeError as exc:
+                    self._error(403, str(exc), "target_out_of_scope")
+                    return
+                except ValidationError as exc:
+                    self._error(400, str(exc), "invalid_request")
+                    return
+                except Exception as exc:  # noqa: BLE001
+                    self._error(502, f"页面侦察失败：{exc}", "recon_failed")
+                    return
+                self._json(200, result)
+                return
+            if path == "/api/request":
+                try:
+                    payload = self._read_json_body()
+                except ValueError as exc:
+                    self._error(400, str(exc), "invalid_body")
+                    return
+                if not isinstance(payload, dict):
+                    self._error(400, "请求体必须是 JSON 对象", "invalid_body")
+                    return
+                if not self._authorized(payload):
+                    self._error(400, "请先确认这是已获授权的测试目标", "not_authorized")
+                    return
+                try:
+                    target_url = self._target(payload, "url")
+                    method = str(payload.get("method", "GET")).upper()
+                    if method not in {"GET", "POST"}:
+                        raise ValidationError("方法只支持 GET 或 POST")
+                    body = self._optional_text(payload, "body", 32768)
+                    cookie = self._optional_text(payload, "cookie", 8192)
+                    headers = self._optional_text(payload, "headers", 8192)
+                    extra_headers = self._optional_text(payload, "extra_headers", 8192)
+                    timeout = float(payload.get("timeout", 10))
+                    if not 1 <= timeout <= 60:
+                        raise ValidationError("timeout 必须在 1 到 60 秒之间")
+                    follow_redirects = bool(payload.get("follow_redirects", True))
+                    flag_re = compile_flag_regex(
+                        self._optional_text(payload, "flag_regex", 300).strip()
+                    )
+                    result = send_request(
+                        method=method,
+                        url=target_url,
+                        body=body,
+                        cookie=cookie,
+                        headers=headers,
+                        timeout=timeout,
+                        follow_redirects=follow_redirects,
+                        flag_re=flag_re,
+                        extra_headers=extra_headers,
+                    )
+                except ScopeError as exc:
+                    self._error(403, str(exc), "target_out_of_scope")
+                    return
+                except ValidationError as exc:
+                    self._error(400, str(exc), "invalid_request")
+                    return
+                except Exception as exc:  # noqa: BLE001
+                    self._error(502, f"请求发送失败：{exc}", "request_failed")
+                    return
+                self._json(200, result)
+                return
             if path.startswith("/api/jobs/"):
                 parts = [part for part in path.split("/") if part]
                 if len(parts) == 4 and parts[-1] == "cancel":
+                    self._discard_body()
                     try:
                         self._json(200, manager.cancel_job(parts[2]))
                     except KeyError:
@@ -291,8 +408,6 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  Local URL : http://{settings.host}:{settings.port}")
     print(f"  SQLMap    : {settings.sqlmap_path} ({'ready' if settings.sqlmap_path.is_file() else 'MISSING'})")
     print("  Scope     : " + (
-        "public targets enabled (authorized CTF use only)"
-        if settings.allow_public_targets else
         "allowlist " + ", ".join(settings.allowed_hosts)
         if settings.allowed_hosts
         else "loopback/private networks only"
@@ -320,4 +435,3 @@ if __name__ == "__main__":
     except Exception:
         traceback.print_exc()
         raise
-
